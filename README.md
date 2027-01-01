@@ -1,6 +1,15 @@
+---
+title: Sap Incident Assistant
+emoji: 🔍
+colorFrom: blue
+colorTo: green
+sdk: docker
+pinned: false
+---
+
 # SAP Incident Assistant
 
-**Live demo:** https://huggingface.co/spaces/YOUR_USERNAME/sap-incident-assistant *(replace with your Space URL after deployment)*
+**Live demo:** https://huggingface.co/spaces/RiyaAr1508/sap-incident-assistant
 
 A semantic search engine that finds the most similar past SAP support tickets from a plain-English description of the current incident. It runs as a FastAPI service, accumulates context across multiple messages in a conversation, and re-runs retrieval only when something search-relevant changes.
 
