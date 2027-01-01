@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SAP Incident Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #222; padding: 2rem; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.4rem; }
+    p.subtitle { color: #555; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    .card { background: #fff; border-radius: 8px; padding: 1.5rem; max-width: 680px;
+            box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+    label { font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.4rem; }
+    textarea { width: 100%; resize: vertical; padding: 0.6rem; border: 1px solid #ccc;
+               border-radius: 5px; font-size: 0.95rem; min-height: 80px; }
+    button { margin-top: 0.8rem; padding: 0.55rem 1.4rem; background: #0070f3; color: #fff;
+             border: none; border-radius: 5px; font-size: 0.95rem; cursor: pointer; }
+    button:hover { background: #005bb5; }
+    #status { margin-top: 0.6rem; font-size: 0.85rem; color: #777; min-height: 1.2rem; }
+    #results { margin-top: 1.2rem; }
+    .ticket { border: 1px solid #e0e0e0; border-radius: 6px; padding: 0.8rem 1rem;
+              margin-bottom: 0.6rem; background: #fafafa; }
+    .ticket .case { font-weight: 700; color: #0070f3; }
+    .ticket .desc { margin-top: 0.25rem; }
+    .ticket .meta { font-size: 0.8rem; color: #666; margin-top: 0.3rem; }
+    .no-match { color: #c00; font-weight: 600; }
+    .incident-box { margin-top: 1rem; padding: 0.7rem 1rem; background: #f0f4ff;
+                    border-radius: 6px; font-size: 0.82rem; color: #333; }
+    .incident-box h3 { font-size: 0.85rem; margin-bottom: 0.3rem; color: #0050b3; }
+    .reset-btn { background: none; border: none; color: #888; font-size: 0.8rem;
+                 cursor: pointer; text-decoration: underline; margin-top: 0.4rem;
+                 padding: 0; }
+    .reset-btn:hover { color: #c00; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SAP Incident Assistant</h1>
+    <p class="subtitle">Describe your SAP issue in plain English. Add follow-up messages to narrow results.</p>
+
+    <label for="msg">Describe the incident</label>
+    <textarea id="msg" placeholder="e.g. Documents fail to upload via ArchiveLink on the production system"></textarea>
+    <button onclick="sendMessage()">Search</button>
+    <button class="reset-btn" onclick="resetSession()">New session</button>
+
+    <div id="status"></div>
+    <div id="results"></div>
+  </div>
+
+  <script>
+    let sessionId = crypto.randomUUID();
+
+    async function sendMessage() {
+      const msg = document.getElementById('msg').value.trim();
+      if (!msg) return;
+      const status = document.getElementById('status');
+      const results = document.getElementById('results');
+      status.textContent = 'Searching…';
+      results.innerHTML = '';
+
+      try {
+        const res = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, message: msg }),
+        });
+        const data = await res.json();
+        status.textContent = data.refreshed ? 'Search ran.' : 'Context updated (no new search needed).';
+        renderResults(data);
+      } catch (e) {
+        status.textContent = 'Error: ' + e.message;
+      }
+    }
+
+    function renderResults(data) {
+      const el = document.getElementById('results');
+      let html = '';
+
+      if (data.results) {
+        if (data.results === 'no similar ticket found') {
+          html += '<p class="no-match">No similar ticket found above the confidence threshold.</p>';
+        } else {
+          data.results.forEach(t => {
+            html += `<div class="ticket">
+              <span class="case">${t.case_number}</span>
+              <span class="meta"> &nbsp;score: ${t.score} &nbsp;[${t.component}]</span>
+              <div class="desc">${t.short_description}</div>
+            </div>`;
+          });
+        }
+      }
+
+      const inc = data.incident;
+      html += `<div class="incident-box">
+        <h3>Accumulated context</h3>
+        <div><b>Symptoms:</b> ${inc.symptoms.length ? inc.symptoms.join(' | ') : '—'}</div>
+        <div><b>Component:</b> ${inc.component ?? '—'}</div>
+        <div><b>System type:</b> ${inc.system_type ?? '—'}</div>
+        <div><b>Already tried:</b> ${inc.already_tried.length ? inc.already_tried.join(', ') : '—'}</div>
+      </div>`;
+
+      el.innerHTML = html;
+    }
+
+    function resetSession() {
+      sessionId = crypto.randomUUID();
+      document.getElementById('msg').value = '';
+      document.getElementById('status').textContent = 'Session reset.';
+      document.getElementById('results').innerHTML = '';
+    }
+
+    document.getElementById('msg').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+    });
+  </script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from build_index import search, tickets
@@ -7,6 +8,11 @@ from incident_state import new_incident, update_incident
 app = FastAPI()
 
 THRESHOLD = 0.263
+
+
+@app.get("/")
+def ui():
+    return FileResponse("index.html", media_type="text/html")
 
 # session_id -> {"incident": {...}, "last_results": None}
 sessions: dict = {}

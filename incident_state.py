@@ -100,10 +100,13 @@ if __name__ == "__main__":
     assert update_incident("component BC-CCM-PRN")[1] is True, "component should refresh"
     reset_incident()
 
-    # bug fix: "test" as a verb must not trigger non-PROD
-    inc, _ = update_incident("archiving works fine when I test it but fails overnight")
-    assert inc["system_type"] is None,                  "verb 'test' must not set system_type"
-    assert len(inc["symptoms"]) == 1,                   "message should land in symptoms"
+    # Conv 5 regression: "test" as a verb must not trigger non-PROD,
+    # message must land in symptoms, and a search refresh must be requested
+    CONV5_MSG = "archiving works fine when I test it but fails when scheduled overnight"
+    inc, refresh = update_incident(CONV5_MSG)
+    assert inc["system_type"] is None,        "verb 'test' must not set system_type"
+    assert inc["symptoms"] == [CONV5_MSG],    "message must land in symptoms"
+    assert refresh is True,                   "symptom message must trigger a search refresh"
     reset_incident()
 
     # "test system" as a noun phrase still sets non-PROD
